@@ -1,2 +1,4 @@
 D:\personalprogram\VSIDE\WinDesktopManager\WinDeskManager\effect.wav
+D:\personalprogram\VSIDE\WinDesktopManager\WinDeskManager\Resources\face.png
+D:\personalprogram\VSIDE\WinDesktopManager\WinDeskManager\Resources\show.png
 D:\personalprogram\VSIDE\WinDesktopManager\WinDeskManager\WDM.exe

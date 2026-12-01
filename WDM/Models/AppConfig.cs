@@ -42,9 +42,16 @@ namespace WDM.Models
         public List<NoteEntry> Notes { get; set; } = new();
 
         /// <summary>
-        /// 是否启用夜间模式（便签 / 待办切换为黑色毛玻璃）。
+        /// 旧版夜间模式开关，仅保留用于兼容历史配置，已不再驱动界面。
+        /// 新的外观由 Skin 决定。
         /// </summary>
         public bool NightMode { get; set; } = false;
+
+        /// <summary>
+        /// 当前皮肤 Id：dark=暗夜冰蓝，paper=裸色小麦，mint=浅清桃粉，latte=美式拿铁。
+        /// 皮肤定义在 ThemeService 中，新增皮肤不需要改界面。
+        /// </summary>
+        public string Skin { get; set; } = "dark";
 
         /// <summary>便签面板透明度（默认 1，保持原有观感）。</summary>
         public double NoteOpacity { get; set; } = 1.0;
@@ -54,6 +61,9 @@ namespace WDM.Models
 
         /// <summary>图标模式：false=默认彩色；true=科技霓虹。</summary>
         public bool TechIconMode { get; set; } = false;
+
+        /// <summary>是否播放鼠标悬浮音效。</summary>
+        public bool SoundEnabled { get; set; } = true;
 
         /// <summary>全局：在 Dock 图标下方显示应用名称（多行发光文字，不挤压图标）。</summary>
         public bool ShowAppLabels { get; set; } = false;
@@ -73,11 +83,29 @@ namespace WDM.Models
         public double IconTone { get; set; } = 192;
 
         /// <summary>
+        /// 收起到侧边栏的面板稳定 Id 列表（重启后恢复收起状态）。
+        /// 便签用 NoteEntry.PanelId，待办用 TodoPanelEntry.Id。
+        /// </summary>
+        public List<string> CollapsedPanelIds { get; set; } = new();
+
+        /// <summary>侧边栏上次的垂直位置（WPF DIP），null 表示垂直居中。</summary>
+        public double? SideDockTop { get; set; }
+
+        /// <summary>关闭程序时侧边列表是否处于展开状态。</summary>
+        public bool SideDockExpanded { get; set; }
+
+        /// <summary>
         /// 表示一张便签（文本内容 + 屏幕位置与大小）。
         /// Width / Height 为 0 表示还没有布局信息，打开时使用默认位置。
         /// </summary>
         public class NoteEntry
         {
+            /// <summary>面板稳定 Id（用于侧边栏收起状态的持久化关联，首次打开时生成）。</summary>
+            public string PanelId { get; set; } = string.Empty;
+
+            /// <summary>关联的记录 Id（用于同步 records.json）</summary>
+            public string RecordId { get; set; } = string.Empty;
+
             /// <summary>自定义标题</summary>
             public string Title { get; set; } = "便签";
 
@@ -102,6 +130,9 @@ namespace WDM.Models
         /// </summary>
         public class TodoPanelEntry
         {
+            /// <summary>面板唯一 Id（用于记录面板按面板归类，旧配置加载时补全）。</summary>
+            public string Id { get; set; } = string.Empty;
+
             /// <summary>自定义标题</summary>
             public string Title { get; set; } = "待办事项";
 
@@ -125,15 +156,21 @@ namespace WDM.Models
         public List<TodoEntry> Todos { get; set; } = new();
 
         /// <summary>
-        /// 表示一条待办事项（仅文本和完成状态）。
+        /// 表示一条待办事项（文本、完成状态、星标）。
         /// </summary>
         public class TodoEntry
         {
+            /// <summary>关联的记录 Id（用于同步 records.json）</summary>
+            public string RecordId { get; set; } = string.Empty;
+
             /// <summary>待办内容</summary>
             public string Text { get; set; } = string.Empty;
 
             /// <summary>是否已完成</summary>
             public bool IsDone { get; set; }
+
+            /// <summary>是否标为重要（星标）</summary>
+            public bool IsImportant { get; set; }
         }
 
         /// <summary>

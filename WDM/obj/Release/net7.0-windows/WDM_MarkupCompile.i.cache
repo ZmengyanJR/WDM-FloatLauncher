@@ -10,11 +10,11 @@ none
 false
 TRACE;RELEASE;NET;NET7_0;NETCOREAPP
 D:\personalprogram\VSIDE\WinDesktopManager\WDM\WDM\App.xaml
-5601274907
+8-1559142990
 
-27-909273593
+3417646603
 2071946848713
-MainWindow.xaml;Resources\Theme.xaml;Views\NoteWindow.xaml;Views\SettingsWindow.xaml;Views\TodoWindow.xaml;
+MainWindow.xaml;Resources\Theme.xaml;Views\FloatingBallWindow.xaml;Views\NoteWindow.xaml;Views\RecordsWindow.xaml;Views\SettingsWindow.xaml;Views\SideDockWindow.xaml;Views\TodoWindow.xaml;
 
-True
+False
 

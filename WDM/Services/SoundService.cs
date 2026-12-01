@@ -24,12 +24,17 @@ namespace WDM.Services
         private static SoundPlayer? _player;
         private static bool _initialized;
 
+        /// <summary>音效总开关（由设置中心的"音效"开关驱动）。</summary>
+        public static bool Enabled { get; set; } = true;
+
         /// <summary>
         /// 播放鼠标悬浮音效。
         /// 重复调用会打断上一次播放并从头开始（SoundPlayer.Play 的默认行为）。
         /// </summary>
         public static void PlayHover()
         {
+            if (!Enabled) return;
+
             try
             {
                 EnsureLoaded();
@@ -38,6 +43,23 @@ namespace WDM.Services
             catch (Exception ex)
             {
                 AppenderService.Write("SoundService.PlayHover failed");
+                AppenderService.Write(ex);
+            }
+        }
+
+        /// <summary>
+        /// 试听：无论总开关是否开启都播放一次（供设置页预览）。
+        /// </summary>
+        public static void PlayPreview()
+        {
+            try
+            {
+                EnsureLoaded();
+                _player?.Play();
+            }
+            catch (Exception ex)
+            {
+                AppenderService.Write("SoundService.PlayPreview failed");
                 AppenderService.Write(ex);
             }
         }

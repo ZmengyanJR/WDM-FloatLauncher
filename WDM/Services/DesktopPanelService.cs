@@ -43,9 +43,36 @@ namespace WDM.Services
         /// <summary>新建一个待办面板（多个窗口共享同一份待办数据）。</summary>
         public static void OpenTodo()
         {
-            var layout = new AppConfig.TodoPanelEntry();
+            var layout = new AppConfig.TodoPanelEntry { Id = Guid.NewGuid().ToString("N") };
             SettingsService.Current.TodoPanels.Add(layout);
             ShowTodo(layout);
+        }
+
+        /// <summary>用已有内容（来自记录）新建一张便签面板。</summary>
+        public static void OpenNote(AppConfig.NoteEntry entry)
+        {
+            SettingsService.Current.Notes.Add(entry);
+            ShowNote(entry);
+        }
+
+        /// <summary>用已有内容（来自记录）新建一个待办面板。</summary>
+        public static void OpenTodo(AppConfig.TodoPanelEntry layout)
+        {
+            if (string.IsNullOrEmpty(layout.Id))
+                layout.Id = Guid.NewGuid().ToString("N");
+            SettingsService.Current.TodoPanels.Add(layout);
+            ShowTodo(layout);
+        }
+
+        /// <summary>按面板稳定 Id 查找已打开的窗口（启动恢复侧边栏收起状态时用）。</summary>
+        public static Window? FindPanelByPanelId(string panelId)
+        {
+            if (string.IsNullOrEmpty(panelId)) return null;
+            foreach (var window in Notes)
+                if (window.PanelId == panelId) return window;
+            foreach (var window in Todos)
+                if (window.PanelId == panelId) return window;
+            return null;
         }
 
         /// <summary>启动时按配置恢复上次的便签 / 待办面板（内容、位置、大小）。</summary>
@@ -58,7 +85,12 @@ namespace WDM.Services
             MigrateLegacyTodos(layouts);
 
             foreach (var layout in layouts.ToArray())
+            {
+                // 旧配置没有面板 Id，补一个稳定 Id（记录面板按它归类待办）
+                if (string.IsNullOrEmpty(layout.Id))
+                    layout.Id = Guid.NewGuid().ToString("N");
                 ShowTodo(layout);
+            }
         }
 
         /// <summary>
@@ -81,8 +113,11 @@ namespace WDM.Services
 
         private static void ShowNote(AppConfig.NoteEntry entry)
         {
+            if (string.IsNullOrEmpty(entry.PanelId))
+                entry.PanelId = Guid.NewGuid().ToString("N");
+
             var window = new NoteWindow(entry);
-            window.Opacity = SettingsService.Current.NoteOpacity;
+            window.SetBackgroundOpacity(SettingsService.Current.NoteOpacity);
             Notes.Add(window);
             window.Closed += (_, _) => Notes.Remove(window);
 
@@ -101,7 +136,7 @@ namespace WDM.Services
         {
             var vm = new TodoViewModel(layout);
             var window = new TodoWindow(vm, layout);
-            window.Opacity = SettingsService.Current.TodoOpacity;
+            window.SetBackgroundOpacity(SettingsService.Current.TodoOpacity);
             Todos.Add(window);
             window.Closed += (_, _) =>
             {
@@ -145,9 +180,23 @@ namespace WDM.Services
         private static void ApplyOpacity()
         {
             foreach (var window in Notes)
-                window.Opacity = SettingsService.Current.NoteOpacity;
+                window.SetBackgroundOpacity(SettingsService.Current.NoteOpacity);
             foreach (var window in Todos)
-                window.Opacity = SettingsService.Current.TodoOpacity;
+                window.SetBackgroundOpacity(SettingsService.Current.TodoOpacity);
+
+            // 侧边栏与待办面板保持一致，跟随待办透明度
+            SideDockService.ApplyBackgroundOpacity();
+        }
+
+        /// <summary>主题切换（日间 / 夜间）后，用各自上次的 opacity 重新拉取最新基底 Brush。</summary>
+        public static void ReapplyBackgroundOpacities()
+        {
+            foreach (var window in Notes)
+                window.ReapplyBackgroundOpacity();
+            foreach (var window in Todos)
+                window.ReapplyBackgroundOpacity();
+
+            SideDockService.ReapplyBackgroundOpacity();
         }
 
         /// <summary>关闭所有面板（应用退出时调用，会触发内容保存）。</summary>

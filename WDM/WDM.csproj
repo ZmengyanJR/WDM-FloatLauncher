@@ -18,6 +18,12 @@
     <None Update="Resources\app.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
+    <None Update="Resources\face.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
+    <None Update="Resources\show.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </None>
     <!-- 鼠标悬浮音效：随程序一起复制到输出目录，SoundService 运行时按相对路径加载 -->
     <None Update="effect.wav">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
