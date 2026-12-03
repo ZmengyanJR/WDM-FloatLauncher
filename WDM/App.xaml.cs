@@ -125,7 +125,39 @@ namespace WDM
                 AppenderService.Write(ex);
             }
 
+            // --- 恢复桌面悬浮时间（DIY Tools） ---
+            RestoreDesktopClock();
+            RestoreDesktopSpectrum();
+
             // --- 托盘初始化推迟到 MainWindow.OnLoaded() ---
+        }
+
+        /// <summary>启动时恢复桌面悬浮时间（DIY Tools 开启过的话）。</summary>
+        private static void RestoreDesktopClock()
+        {
+            try
+            {
+                DesktopClockService.Restore();
+            }
+            catch (Exception ex)
+            {
+                AppenderService.Write("Failed to restore desktop clock");
+                AppenderService.Write(ex);
+            }
+        }
+
+        /// <summary>启动时恢复桌面音乐频谱（DIY Tools 开启过的话）。</summary>
+        private static void RestoreDesktopSpectrum()
+        {
+            try
+            {
+                DesktopSpectrumService.Restore();
+            }
+            catch (Exception ex)
+            {
+                AppenderService.Write("Failed to restore desktop spectrum");
+                AppenderService.Write(ex);
+            }
         }
 
         protected override void OnExit(ExitEventArgs e)
@@ -133,6 +165,8 @@ namespace WDM
             // 先关闭桌面组件，确保便签等内容落盘
             SideDockService.CloseHandles();
             DesktopPanelService.CloseAll();
+            DesktopClockService.CloseAll();
+            DesktopSpectrumService.CloseAll();
 
             _floatingBall?.Close();
             _floatingBall = null;

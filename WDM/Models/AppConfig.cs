@@ -94,6 +94,52 @@ namespace WDM.Models
         /// <summary>关闭程序时侧边列表是否处于展开状态。</summary>
         public bool SideDockExpanded { get; set; }
 
+        /// <summary>是否在桌面显示悬浮时间（DIY Tools），默认显示。</summary>
+        public bool ClockEnabled { get; set; } = true;
+
+        /// <summary>悬浮时间文字透明度（0.2~1.0）。</summary>
+        public double ClockOpacity { get; set; } = 0.85;
+
+        /// <summary>悬浮时间整体大小（0.8~1.8）。</summary>
+        public double ClockScale { get; set; } = 1.0;
+
+        /// <summary>悬浮时间黑白模式：true 时忽略全局色调，显示中性白字。</summary>
+        public bool ClockMonochrome { get; set; } = false;
+
+        /// <summary>悬浮时间上次的窗口位置（WPF DIP），null 表示使用默认位置。</summary>
+        public double? ClockX { get; set; }
+        public double? ClockY { get; set; }
+
+        // ==================== DIY Tools：音乐频谱 ====================
+
+        /// <summary>是否在桌面显示音乐频谱。</summary>
+        public bool SpectrumEnabled { get; set; } = true;
+
+        /// <summary>频谱窗口是否置顶（false = 置底，不遮挡其他应用）。</summary>
+        public bool SpectrumTopmost { get; set; } = false;
+
+        /// <summary>柱形圆角大小。</summary>
+        public double SpectrumRadius { get; set; } = 2.0;
+
+        /// <summary>整体大小（0.6~1.8）。</summary>
+        public double SpectrumScale { get; set; } = 1.0;
+
+        /// <summary>透明度（0.2~1.0）。</summary>
+        public double SpectrumOpacity { get; set; } = 0.85;
+
+        /// <summary>黑白模式：true 时忽略色调，显示白字白柱。</summary>
+        public bool SpectrumMonochrome { get; set; } = false;
+
+        /// <summary>是否使用自定义颜色（false = 跟随全局色调）。</summary>
+        public bool SpectrumUseCustomColor { get; set; } = false;
+
+        /// <summary>自定义颜色（#RRGGBB）。</summary>
+        public string SpectrumCustomColor { get; set; } = "#FFFFFF";
+
+        /// <summary>频谱上次的窗口位置（WPF DIP）。</summary>
+        public double? SpectrumX { get; set; }
+        public double? SpectrumY { get; set; }
+
         /// <summary>
         /// 表示一张便签（文本内容 + 屏幕位置与大小）。
         /// Width / Height 为 0 表示还没有布局信息，打开时使用默认位置。
