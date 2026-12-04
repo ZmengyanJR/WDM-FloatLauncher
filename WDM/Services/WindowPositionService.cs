@@ -11,10 +11,8 @@ namespace WDM.Services
     /// </summary>
     public static class WindowPositionService
     {
-        /// <summary>配置文件路径：%LocalAppData%\WDM\window_position.json</summary>
-        private static readonly string ConfigPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "WDM", "window_position.json");
+        /// <summary>配置文件路径（测试模式位于沙箱目录）：window_position.json</summary>
+        private static string ConfigPath => AppPaths.Combine("window_position.json");
 
         /// <summary>
         /// 保存窗口位置。
@@ -49,6 +47,22 @@ namespace WDM.Services
             catch
             {
                 return null;
+            }
+        }
+
+        /// <summary>
+        /// 删除已保存的位置文件（测试面板"重置窗口位置"使用）。
+        /// </summary>
+        public static void Reset()
+        {
+            try
+            {
+                if (File.Exists(ConfigPath))
+                    File.Delete(ConfigPath);
+            }
+            catch
+            {
+                // 删除失败不影响主流程
             }
         }
 

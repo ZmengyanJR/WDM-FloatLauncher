@@ -24,11 +24,14 @@ namespace WDM.ViewModels
         public ObservableCollection<AppItem> Apps { get; } = new();
         public ICommand LaunchCommand { get; }
 
-        /// <summary>全局开关：在 Dock 图标下方显示多行发光应用名。</summary>
-        public bool ShowAppLabels => SettingsService.Current.ShowAppLabels;
+        /// <summary>「悬浮应用图标」总开关是否启用（关闭后强制彩色图标 + 隐藏名称）。</summary>
+        private static bool FloatingEnabled => SettingsService.Current.FloatingAppIconEnabled;
 
-        /// <summary>应用名颜色跟随全局色调（true），否则默认白色。</summary>
-        public bool AppLabelColorFollowTone => SettingsService.Current.AppLabelColorFollowTone;
+        /// <summary>全局开关：在 Dock 图标下方显示多行发光应用名（总开关关闭时强制隐藏）。</summary>
+        public bool ShowAppLabels => FloatingEnabled && SettingsService.Current.ShowAppLabels;
+
+        /// <summary>应用名颜色跟随全局色调（总开关关闭时不跟随）。</summary>
+        public bool AppLabelColorFollowTone => FloatingEnabled && SettingsService.Current.AppLabelColorFollowTone;
 
         /// <summary>Dock 图标像素大小（让 XAML 可以 DynamicResource 之外绑定）。</summary>
         public int DockIconSize => SettingsService.Current.DockIconSize;
@@ -36,8 +39,11 @@ namespace WDM.ViewModels
         /// <summary>应用名字体大小。</summary>
         public int AppLabelFontSize => SettingsService.Current.AppLabelFontSize;
 
-        /// <summary>记录当前图标模式，避免透明度等频繁配置变更触发图标重算。</summary>
-        private bool _techIconMode = SettingsService.Current.TechIconMode;
+        /// <summary>霓虹模式是否真正生效：总开关开启 且 TechIconMode 开启。</summary>
+        private static bool TechActive => FloatingEnabled && SettingsService.Current.TechIconMode;
+
+        /// <summary>记录当前生效的图标模式，避免透明度等频繁配置变更触发图标重算。</summary>
+        private bool _techIconMode = TechActive;
 
         /// <summary>当前科技图标色调，用于判断是否需要重算图标。</summary>
         private double _iconTone = SettingsService.Current.IconTone;
@@ -126,8 +132,8 @@ namespace WDM.ViewModels
                 OriginalIcon = icon
             };
 
-            // 科技模式下先转成霓虹图标；原图始终保留，切回默认时直接恢复
-            if (SettingsService.Current.TechIconMode && icon != null)
+            // 霓虹模式下先转成霓虹图标；原图始终保留，切回默认时直接恢复
+            if (TechActive && icon != null)
             {
                 app.TechIcon = IconExtractorService.ToNeonIcon(icon, SettingsService.Current.IconTone);
                 app.Icon = app.TechIcon;
@@ -146,7 +152,7 @@ namespace WDM.ViewModels
 
         private void OnConfigChanged()
         {
-            bool tech = SettingsService.Current.TechIconMode;
+            bool tech = TechActive;
 
             // 应用名相关开关、图标大小、字号：无论打开还是关闭都要通知 Dock
             RaisePropertyChanged(nameof(ShowAppLabels));

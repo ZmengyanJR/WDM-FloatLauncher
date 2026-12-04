@@ -21,6 +21,9 @@ namespace WDM
         private static SettingsWindow? _settingsWindow;
         private static RecordsWindow? _recordsWindow;
         private static FloatingBallWindow? _floatingBall;
+#if DEBUG
+        private static TestPanelWindow? _testPanelWindow;
+#endif
 
         /// <summary>
         /// 全局配置变更事件。
@@ -129,6 +132,15 @@ namespace WDM
             RestoreDesktopClock();
             RestoreDesktopSpectrum();
 
+#if DEBUG
+            // --- 测试模式：数据已隔离到沙箱目录，显示测试面板 ---
+            if (AppPaths.TestMode)
+            {
+                AppenderService.Write($"Test mode, data dir: {AppPaths.DataDir}");
+                OpenTestPanelWindow();
+            }
+#endif
+
             // --- 托盘初始化推迟到 MainWindow.OnLoaded() ---
         }
 
@@ -170,6 +182,11 @@ namespace WDM
 
             _floatingBall?.Close();
             _floatingBall = null;
+
+#if DEBUG
+            _testPanelWindow?.Close();
+            _testPanelWindow = null;
+#endif
 
             _settingsWindow?.Close();
             _settingsWindow = null;
@@ -221,8 +238,8 @@ namespace WDM
             _mainWindow = mainWindow;
             _tray = new TrayIconService();
 
-            // 托盘双击 → 显示主窗口
-            _tray.DoubleClicked += mainWindow.ShowFromTray;
+            // 托盘双击 → 显示主窗口；Dock 被「悬浮应用图标」停用时改为打开设置中心
+            _tray.DoubleClicked += OnTrayDoubleClicked;
 
             // 托盘"设置" → 打开设置窗口
             _tray.SettingsRequested += OpenSettingsWindow;
@@ -230,12 +247,30 @@ namespace WDM
             // 托盘"记录面板" → 打开记录面板
             _tray.RecordsRequested += OpenRecordsWindow;
 
+#if DEBUG
+            // 托盘"测试面板"入口（仅测试模式下菜单才会出现）
+            _tray.TestPanelRequested += OpenTestPanelWindow;
+#endif
+
             // 托盘是 WinForms 控件，皮肤切换后需要单独刷新它的菜单配色
             ThemeService.SkinChanged += _tray.RefreshSkin;
             _tray.RefreshSkin();
 
             // 托盘"退出" → 真正关闭程序
             _tray.ExitRequested += ExitApplication;
+        }
+
+        /// <summary>
+        /// 托盘双击：Dock 启用时显示主窗口；Dock 被「悬浮应用图标」停用时打开设置中心。
+        /// </summary>
+        private static void OnTrayDoubleClicked()
+        {
+            if (_mainWindow == null) return;
+
+            if (SettingsService.Current.FloatingAppIconEnabled)
+                _mainWindow.ShowFromTray();
+            else
+                OpenSettingsWindow();
         }
 
         /// <summary>
@@ -280,5 +315,46 @@ namespace WDM
             Current.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             Current.Shutdown();
         }
+
+#if DEBUG
+        /// <summary>打开测试面板（仅测试模式，单实例）。</summary>
+        public static void OpenTestPanelWindow()
+        {
+            if (_testPanelWindow is { IsLoaded: true })
+            {
+                _testPanelWindow.Activate();
+                return;
+            }
+
+            _testPanelWindow = new TestPanelWindow();
+            _testPanelWindow.Closed += (_, _) => _testPanelWindow = null;
+            _testPanelWindow.Show();
+        }
+
+        /// <summary>悬浮球当前是否可见（测试面板使用）。</summary>
+        public static bool IsFloatingBallVisible => _floatingBall is { IsVisible: true };
+
+        /// <summary>测试面板：控制悬浮球显示 / 隐藏。</summary>
+        public static void SetFloatingBallVisible(bool visible)
+        {
+            if (visible)
+            {
+                if (_floatingBall == null)
+                {
+                    _floatingBall = new FloatingBallWindow();
+                    _floatingBall.Show();
+                }
+                else
+                {
+                    _floatingBall.Show();
+                    _floatingBall.Activate();
+                }
+            }
+            else
+            {
+                _floatingBall?.Hide();
+            }
+        }
+#endif
     }
 }

@@ -50,3 +50,7 @@ D:\personalprogram\VSIDE\WinDesktopManager\WDM\WDM\bin\Debug\net7.0-windows\NAud
 D:\personalprogram\VSIDE\WinDesktopManager\WDM\WDM\obj\Debug\net7.0-windows\Views\DesktopSpectrumWindow.g.cs
 D:\personalprogram\VSIDE\WinDesktopManager\WDM\WDM\obj\Debug\net7.0-windows\Views\DesktopSpectrumWindow.baml
 d:\personalprogram\VSIDE\WinDesktopManager\WDM\WDM\obj\Debug\net7.0-windows\WDM.csproj.CopyComplete
+D:\personalprogram\VSIDE\WinDesktopManager\WDM\WDM\obj\Debug\net7.0-windows\Views\TestPanelWindow.baml
+D:\personalprogram\VSIDE\WinDesktopManager\WDM\WDM\obj\Debug\net7.0-windows\Views\TestPanelWindow.g.cs
+D:\personalprogram\VSIDE\WinDesktopManager\WDM\WDM\obj\Debug\net7.0-windows\Views\AppPickerWindow.baml
+D:\personalprogram\VSIDE\WinDesktopManager\WDM\WDM\obj\Debug\net7.0-windows\Views\AppPickerWindow.g.cs

@@ -17,9 +17,8 @@ namespace WDM.Services
     /// </summary>
     public static class AppenderService
     {
-        private static readonly string LogPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "WDM", "crash.log");
+        /// <summary>日志文件路径（测试模式位于沙箱目录）</summary>
+        private static string LogPath => Path.Combine(AppPaths.DataDir, "crash.log");
 
         private static readonly object _lock = new();
         private const int MaxSize = 1024 * 1024; // 1 MB
@@ -61,6 +60,25 @@ namespace WDM.Services
             Write($"ERROR {ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}");
             if (ex.InnerException != null)
                 Write($"  INNER {ex.InnerException.GetType().Name}: {ex.InnerException.Message}\n{ex.InnerException.StackTrace}");
+        }
+
+        /// <summary>
+        /// 清空日志文件（测试面板"清除使用痕迹"使用）。
+        /// </summary>
+        public static void ClearLog()
+        {
+            try
+            {
+                lock (_lock)
+                {
+                    if (File.Exists(LogPath))
+                        File.Delete(LogPath);
+                }
+            }
+            catch
+            {
+                // 清理失败不影响主流程
+            }
         }
     }
 }

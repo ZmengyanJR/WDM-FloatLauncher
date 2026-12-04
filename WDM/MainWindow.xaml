@@ -149,7 +149,7 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <!-- 1.5 空状态占位：没有任何应用时显示，保证 Dock 仍然可见、可拖入 -->
+        <!-- 1.5 空状态占位：没有任何应用时显示；点击可弹出应用列表批量添加，也可直接拖入 -->
         <Border Grid.Row="0"
                 Width="56" Height="56"
                 Margin="6"
@@ -159,7 +159,9 @@
                 BorderThickness="1"
                 BorderBrush="#66FFFFFF"
                 Background="#22FFFFFF"
-                ToolTip="把应用或快捷方式拖到这里">
+                Cursor="Hand"
+                MouseLeftButtonDown="AddPlaceholder_MouseLeftButtonDown"
+                ToolTip="点击选择应用，或把快捷方式拖到这里">
             <Border.Style>
                 <Style TargetType="Border">
                     <!-- 默认隐藏，仅当图标行为空时显示 -->

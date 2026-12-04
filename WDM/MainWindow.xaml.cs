@@ -67,8 +67,9 @@ namespace WDM
                 }
                 else
                 {
-                    Left = (SystemParameters.WorkArea.Width - ActualWidth) / 2;
-                    Top = SystemParameters.WorkArea.Height - ActualHeight - 20;
+                    var (left, top) = PanelLayoutDefaults.MainDock(ActualWidth, ActualHeight);
+                    Left = left;
+                    Top = top;
                 }
 
                 UpdateOpacityFromConfig();
@@ -102,6 +103,10 @@ namespace WDM
 
                 App.InitializeTray(this);
                 AppenderService.Write("MainWindow loaded");
+
+                // 启动时按「悬浮应用图标」开关决定 Dock 是否显示。
+                // 必须先完成 Show + OnLoaded（托盘在此初始化），再隐藏，否则托盘不会创建。
+                ApplySurfaceVisibility();
             }
             catch (Exception ex)
             {
@@ -127,6 +132,14 @@ namespace WDM
         {
             _hwndSource?.RemoveHook(WndProc);
             App.ConfigChanged -= OnConfigChanged;
+        }
+
+        /// <summary>把 Dock 重置到默认位置（屏幕底部居中），供测试面板使用。</summary>
+        public void ResetPosition()
+        {
+            var (left, top) = PanelLayoutDefaults.MainDock(ActualWidth, ActualHeight);
+            Left = left;
+            Top = top;
         }
 
         // ============================================================================
@@ -190,6 +203,34 @@ namespace WDM
         }
 
         // ============================================================================
+        // 空状态「＋」：弹出应用列表批量添加（单实例）
+        // ============================================================================
+
+        private AppPickerWindow? _appPicker;
+
+        private void AddPlaceholder_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            try
+            {
+                if (_appPicker != null)
+                {
+                    _appPicker.Activate();
+                    return;
+                }
+                if (DataContext is not ViewModels.MainViewModel vm) return;
+
+                _appPicker = new AppPickerWindow(vm);
+                _appPicker.Closed += (_, _) => _appPicker = null;
+                _appPicker.Show();
+            }
+            catch (Exception ex)
+            {
+                AppenderService.Write("AddPlaceholder_MouseLeftButtonDown failed");
+                AppenderService.Write(ex);
+            }
+        }
+
+        // ============================================================================
         // 悬浮音效
         // ============================================================================
 
@@ -205,16 +246,26 @@ namespace WDM
         // ============================================================================
         // 右键菜单处理
         // ============================================================================
-        // ContextMenu 挂在 DockIconButtonStyle 上，其 DataContext 会继承自被点击的 Button
-        // （即当前的 AppItem）。所以 MenuItem.DataContext 就是 AppItem，直接用即可。
+        // ContextMenu 挂在 DockIconButtonStyle 上，但它不属于主视觉树，
+        // 其 DataContext 不会稳定继承自被点击的 Button（这就是"移除偶发失效"的根因）。
+        // 正确做法：从 ContextMenu.PlacementTarget 拿到被右键的 Button，再取它的 DataContext。
+
+        /// <summary>从右键菜单的发送者解析出对应的 AppItem（经 PlacementTarget 穿透视觉树）。</summary>
+        private static AppItem? ResolveAppFromMenuItem(object sender)
+        {
+            if (sender is not MenuItem mi) return null;
+            if (mi.Parent is not ContextMenu cm) return null;
+            if (cm.PlacementTarget is not Button btn) return null;
+            return btn.DataContext as AppItem;
+        }
 
         /// <summary>右键菜单 → 移除应用。</summary>
         private void RemoveAppMenuItem_Click(object sender, RoutedEventArgs e)
         {
             try
             {
-                if (sender is not MenuItem mi) return;
-                if (mi.DataContext is not AppItem app) return;
+                var app = ResolveAppFromMenuItem(sender);
+                if (app == null) return;
                 if (DataContext is not ViewModels.MainViewModel vm) return;
 
                 vm.RemoveApp(app);
@@ -231,8 +282,8 @@ namespace WDM
         {
             try
             {
-                if (sender is not MenuItem mi) return;
-                if (mi.DataContext is not AppItem app) return;
+                var app = ResolveAppFromMenuItem(sender);
+                if (app == null) return;
 
                 var targetPath = ShortcutParserService.Resolve(app.ExecutablePath) ?? app.ExecutablePath;
                 if (!File.Exists(targetPath)) return;
@@ -264,13 +315,57 @@ namespace WDM
             try
             {
                 if (Dispatcher.CheckAccess())
-                    UpdateOpacityFromConfig();
+                    ApplyConfigToWindow();
                 else
-                    Dispatcher.Invoke(UpdateOpacityFromConfig);
+                    Dispatcher.Invoke(ApplyConfigToWindow);
             }
             catch (Exception ex)
             {
                 AppenderService.Write("OnConfigChanged failed");
+                AppenderService.Write(ex);
+            }
+        }
+
+        private void ApplyConfigToWindow()
+        {
+            UpdateOpacityFromConfig();
+            ApplySurfaceVisibility();
+        }
+
+        // ============================================================================
+        // 主体可见性（方案 C：开关 = 是否显示 Dock）
+        // ============================================================================
+
+        /// <summary>本次隐藏是否由「悬浮应用图标」开关触发（用于区分用户手动关闭到托盘）。</summary>
+        private bool _hiddenByToggle;
+
+        /// <summary>
+        /// 按「悬浮应用图标」开关同步 Dock 的显示 / 隐藏。
+        /// 关闭 → 隐藏 Dock（悬浮球与托盘仍是入口）；重新开启 → 恢复显示。
+        /// </summary>
+        public void ApplySurfaceVisibility()
+        {
+            try
+            {
+                bool enabled = SettingsService.Current.FloatingAppIconEnabled;
+                if (!enabled)
+                {
+                    if (IsVisible)
+                    {
+                        _hiddenByToggle = true;
+                        Hide();
+                    }
+                }
+                else if (_hiddenByToggle)
+                {
+                    // 仅恢复"因开关而隐藏"的窗口；用户手动关到托盘的不自动弹出
+                    _hiddenByToggle = false;
+                    ShowFromTray();
+                }
+            }
+            catch (Exception ex)
+            {
+                AppenderService.Write("ApplySurfaceVisibility failed");
                 AppenderService.Write(ex);
             }
         }
@@ -304,7 +399,13 @@ namespace WDM
         {
             if (msg == SingleInstanceService.WM_SHOW_ME)
             {
-                ShowFromTray();
+                // Dock 已被「悬浮应用图标」停用时，唤醒改为打开设置中心，
+                // 避免强行弹出与"停用"状态矛盾。
+                if (SettingsService.Current.FloatingAppIconEnabled)
+                    ShowFromTray();
+                else
+                    App.OpenSettingsWindow();
+
                 handled = true;
             }
             return IntPtr.Zero;

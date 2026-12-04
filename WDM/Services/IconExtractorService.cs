@@ -79,10 +79,15 @@ namespace WDM.Services
 
             // 尝试 1: 系统 Jumbo 图标列表（256×256，避免 32px 放大到 48px 发虚）
             var result = TryExtractHighResolution(path);
-            if (result != null) return result;
+            if (result != null && !HasInsetContent(result)) return result;
 
             // 尝试 2: SHGetFileInfo（兼容特殊 Shell 关联）
-            result = TryExtractViaSHGetFileInfo(path);
+            // 同时兜住「Jumbo 帧是坏帧」的情况：部分应用（如微信）的 256 帧是
+            // 整块纯色底板 + 中央极小 logo，裁切/居中都无法修复；
+            // 而 32px 大图标帧是正常的，放大后显示反而正确。
+            var large = TryExtractViaSHGetFileInfo(path);
+            if (large != null) return large;
+
             if (result != null) return result;
 
             // 尝试 3: ExtractIconEx（针对 .exe 的传统 API）
@@ -533,14 +538,154 @@ namespace WDM.Services
         // ========== 工具方法 ==========
 
         /// <summary>
-        /// 将 HICON 句柄转换为可绑定的 WPF BitmapSource，并 Freeze 使其跨线程可用。
+        /// 将 HICON 句柄转换为可绑定的 WPF BitmapSource，并归一化为统一画布，
+        /// 最后 Freeze 使其跨线程可用。
         /// </summary>
         private static BitmapSource HIconToBitmapSource(IntPtr hIcon)
         {
             var bitmap = Imaging.CreateBitmapSourceFromHIcon(
                 hIcon, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
             bitmap.Freeze();
-            return bitmap;
+            return NormalizeToCanvas(bitmap);
+        }
+
+        /// <summary>
+        /// 判断图标是否为「大面积纯色底板 + 中央极小图形」的坏帧（如微信的 256px 帧）。
+        ///
+        /// 依据：四角均为不透明且颜色接近（说明是整块实心底板，不是带透明圆角的正常图标），
+        /// 再统计与角点颜色明显不同的内容包围盒；若其面积占比过小，则判定为坏帧。
+        /// 这类坏帧无论裁剪还是居中都会被超大底板占满，只能回退到其它尺寸的帧。
+        /// </summary>
+        private static bool HasInsetContent(ImageSource source)
+        {
+            try
+            {
+                if (source is not BitmapSource bitmap) return false;
+
+                var bgra = new FormatConvertedBitmap(bitmap, PixelFormats.Bgra32, null, 0);
+                int w = bgra.PixelWidth, h = bgra.PixelHeight;
+                if (w < 16 || h < 16) return false;
+
+                int stride = w * 4;
+                var px = new byte[stride * h];
+                bgra.CopyPixels(px, stride, 0);
+
+                int Idx(int x, int y) => y * stride + x * 4;
+                int c0 = Idx(0, 0), c1 = Idx(w - 1, 0), c2 = Idx(0, h - 1), c3 = Idx(w - 1, h - 1);
+
+                // 任意一角透明 → 是正常的透明边距图标，交给裁剪逻辑处理
+                foreach (var ci in new[] { c0, c1, c2, c3 })
+                    if (px[ci + 3] < 200) return false;
+
+                static int Diff(byte[] p, int a, int b) =>
+                    Math.Abs(p[a] - p[b]) + Math.Abs(p[a + 1] - p[b + 1]) + Math.Abs(p[a + 2] - p[b + 2]);
+
+                // 角点颜色不一致 → 不是纯色底板
+                if (Diff(px, c0, c1) > 30 || Diff(px, c0, c2) > 30 || Diff(px, c0, c3) > 30)
+                    return false;
+
+                int minX = w, minY = h, maxX = -1, maxY = -1;
+                for (int y = 0; y < h; y++)
+                {
+                    for (int x = 0; x < w; x++)
+                    {
+                        int i = y * stride + x * 4;
+                        if (px[i + 3] < 16) continue;
+                        if (Diff(px, i, c0) <= 24) continue; // 与底板同色，视为背景
+
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                    }
+                }
+
+                if (maxX < minX || maxY < minY) return false;
+
+                double ratio = (double)(maxX - minX + 1) * (maxY - minY + 1) / (w * h);
+                return ratio < 0.30;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// 图标归一化：把任意尺寸 / 任意内容位置的图标统一绘制到 size×size 画布。
+        ///
+        /// 解决两个问题：
+        ///   1. 部分应用图标原生尺寸很小（如 16/32px），缩放到 Dock 后发虚；
+        ///   2. 部分图标实际内容只占整张大图的左上角一小块（带大量透明边距），
+        ///      Stretch="Uniform" 仍会把它渲染得很小且偏在左上角。
+        ///
+        /// 做法：先扫描不透明像素的包围盒并裁剪，再等比缩放居中绘制到固定画布，
+        /// 保证所有图标输出尺寸一致、内容居中，霓虹转换也能拿到标准输入。
+        /// </summary>
+        private static BitmapSource NormalizeToCanvas(BitmapSource source, int size = 256)
+        {
+            if (source == null) return source!;
+
+            try
+            {
+                var bgra = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+                int w = bgra.PixelWidth;
+                int h = bgra.PixelHeight;
+                if (w <= 0 || h <= 0) return source;
+
+                int stride = w * 4;
+                var pixels = new byte[stride * h];
+                bgra.CopyPixels(pixels, stride, 0);
+
+                // 扫描不透明像素的包围盒
+                const byte alphaThreshold = 16;
+                int minX = w, minY = h, maxX = -1, maxY = -1;
+                for (int y = 0; y < h; y++)
+                {
+                    for (int x = 0; x < w; x++)
+                    {
+                        if (pixels[y * stride + x * 4 + 3] < alphaThreshold) continue;
+                        if (x < minX) minX = x;
+                        if (x > maxX) maxX = x;
+                        if (y < minY) minY = y;
+                        if (y > maxY) maxY = y;
+                    }
+                }
+
+                // 全透明：直接返回原图，避免空绘制
+                if (maxX < minX || maxY < minY) return source;
+
+                int contentW = maxX - minX + 1;
+                int contentH = maxY - minY + 1;
+
+                // 裁剪到内容包围盒
+                BitmapSource renderSource = new CroppedBitmap(bgra, new Int32Rect(minX, minY, contentW, contentH));
+
+                // 等比缩放居中绘制，四周留一点边距避免贴边
+                const int padding = 12;
+                int avail = size - padding * 2;
+                double scale = Math.Min((double)avail / contentW, (double)avail / contentH);
+                int drawW = Math.Max(1, (int)Math.Round(contentW * scale));
+                int drawH = Math.Max(1, (int)Math.Round(contentH * scale));
+                int drawX = (size - drawW) / 2;
+                int drawY = (size - drawH) / 2;
+
+                var dv = new DrawingVisual();
+                using (var dc = dv.RenderOpen())
+                {
+                    dc.DrawImage(renderSource, new Rect(drawX, drawY, drawW, drawH));
+                }
+
+                var rtb = new RenderTargetBitmap(size, size, 96, 96, PixelFormats.Pbgra32);
+                rtb.Render(dv);
+                rtb.Freeze();
+                return rtb;
+            }
+            catch
+            {
+                // 归一化失败回退原图，保证任何情况下都有图标显示
+                return source;
+            }
         }
 
         /// <summary>
@@ -549,13 +694,8 @@ namespace WDM.Services
         private static ImageSource GetFallbackIcon()
         {
             // SystemIcons.Application 是系统自带的通用应用图标
-            // 转成 BitmapSource 后 Freeze 防止跨线程问题
             using var icon = System.Drawing.SystemIcons.Application;
-            var hIcon = icon.Handle;
-            var bs = Imaging.CreateBitmapSourceFromHIcon(hIcon, Int32Rect.Empty,
-                BitmapSizeOptions.FromEmptyOptions());
-            bs.Freeze();
-            return bs;
+            return HIconToBitmapSource(icon.Handle);
         }
     }
 }

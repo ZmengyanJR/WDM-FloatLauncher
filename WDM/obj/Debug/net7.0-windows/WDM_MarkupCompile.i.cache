@@ -10,11 +10,11 @@ none
 false
 TRACE;DEBUG;NET;NET7_0;NETCOREAPP
 D:\personalprogram\VSIDE\WinDesktopManager\WDM\WDM\App.xaml
-10650836023
+12-1564147791
 
-421044051123
+48-1751929355
 214-794790199
-MainWindow.xaml;Resources\Theme.xaml;Views\DesktopClockWindow.xaml;Views\DesktopSpectrumWindow.xaml;Views\FloatingBallWindow.xaml;Views\NoteWindow.xaml;Views\RecordsWindow.xaml;Views\SettingsWindow.xaml;Views\SideDockWindow.xaml;Views\TodoWindow.xaml;
+MainWindow.xaml;Resources\Theme.xaml;Views\AppPickerWindow.xaml;Views\DesktopClockWindow.xaml;Views\DesktopSpectrumWindow.xaml;Views\FloatingBallWindow.xaml;Views\NoteWindow.xaml;Views\RecordsWindow.xaml;Views\SettingsWindow.xaml;Views\SideDockWindow.xaml;Views\TestPanelWindow.xaml;Views\TodoWindow.xaml;
 
 True
 

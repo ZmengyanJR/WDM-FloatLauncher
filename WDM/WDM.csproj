@@ -34,4 +34,10 @@
     <PackageReference Include="NAudio" Version="2.2.1" />
   </ItemGroup>
 
+  <!-- Release 编译时彻底排除测试面板（XAML + 代码），发布产物中不存在测试界面 -->
+  <ItemGroup Condition="'$(Configuration)' == 'Release'">
+    <Page Remove="Views\TestPanelWindow.xaml" />
+    <Compile Remove="Views\TestPanelWindow.xaml.cs" />
+  </ItemGroup>
+
 </Project>

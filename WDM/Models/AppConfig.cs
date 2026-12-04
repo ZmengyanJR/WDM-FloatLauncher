@@ -9,8 +9,10 @@ namespace WDM.Models
     ///   2. 全局外观设置（透明度等）
     ///   3. 行为开关（开机自启）
     ///
-    /// 设计原则：纯 POCO（Plain Old CLR Object），不依赖任何 WPF 类型，
-    /// 便于 JSON 序列化/反序列化，也便于后续替换存储介质。
+    /// 设计原则：
+    ///   - 纯 POCO（Plain Old CLR Object），不依赖任何 WPF 类型，便于 JSON 序列化 / 反序列化。
+    ///   - 这里只保留"类型默认值"（空列表 / 0 / false），
+    ///     真正的出厂默认值统一在 SettingsService.CreateDefault() 中定义，避免两处数值不一致。
     /// </summary>
     public class AppConfig
     {
@@ -23,12 +25,12 @@ namespace WDM.Models
         /// 窗口透明度，范围 [0.2, 1.0]。
         /// 过低会导致无法点击/操作，因此下限设为 0.2。
         /// </summary>
-        public double Opacity { get; set; } = 0.85;
+        public double Opacity { get; set; }
 
         /// <summary>
         /// 是否在系统启动时自动运行本程序。
         /// </summary>
-        public bool AutoStart { get; set; } = true;
+        public bool AutoStart { get; set; }
 
         /// <summary>
         /// 便签内容（旧版单便签字段，仅用于升级迁移）。
@@ -45,42 +47,48 @@ namespace WDM.Models
         /// 旧版夜间模式开关，仅保留用于兼容历史配置，已不再驱动界面。
         /// 新的外观由 Skin 决定。
         /// </summary>
-        public bool NightMode { get; set; } = false;
+        public bool NightMode { get; set; }
 
         /// <summary>
         /// 当前皮肤 Id：dark=暗夜冰蓝，paper=裸色小麦，mint=浅清桃粉，latte=美式拿铁。
         /// 皮肤定义在 ThemeService 中，新增皮肤不需要改界面。
         /// </summary>
-        public string Skin { get; set; } = "dark";
+        public string Skin { get; set; } = string.Empty;
 
         /// <summary>便签面板透明度（默认 1，保持原有观感）。</summary>
-        public double NoteOpacity { get; set; } = 1.0;
+        public double NoteOpacity { get; set; }
 
         /// <summary>待办面板透明度（默认 1，保持原有观感）。</summary>
-        public double TodoOpacity { get; set; } = 1.0;
+        public double TodoOpacity { get; set; }
+
+        /// <summary>
+        /// 「悬浮应用图标」DIY 工具总开关（默认启用）。
+        /// 关闭后 Dock 图标退回默认彩色、隐藏应用名，且忽略 TechIconMode。
+        /// </summary>
+        public bool FloatingAppIconEnabled { get; set; }
 
         /// <summary>图标模式：false=默认彩色；true=科技霓虹。</summary>
-        public bool TechIconMode { get; set; } = false;
+        public bool TechIconMode { get; set; }
 
         /// <summary>是否播放鼠标悬浮音效。</summary>
-        public bool SoundEnabled { get; set; } = true;
+        public bool SoundEnabled { get; set; }
 
         /// <summary>全局：在 Dock 图标下方显示应用名称（多行发光文字，不挤压图标）。</summary>
-        public bool ShowAppLabels { get; set; } = false;
+        public bool ShowAppLabels { get; set; }
 
         /// <summary>应用名颜色跟随全局色调（true），否则默认白色。</summary>
-        public bool AppLabelColorFollowTone { get; set; } = false;
+        public bool AppLabelColorFollowTone { get; set; }
 
         /// <summary>Dock 图标像素大小：28~64，默认 48。</summary>
-        public int DockIconSize { get; set; } = 48;
+        public int DockIconSize { get; set; }
 
         /// <summary>应用名文字像素大小：7~16，默认 10。</summary>
-        public int AppLabelFontSize { get; set; } = 9;
+        public int AppLabelFontSize { get; set; }
 
         /// <summary>
         /// 科技图标色调（色相，0~360°）。默认 192° 接近原来的冰蓝色。
         /// </summary>
-        public double IconTone { get; set; } = 192;
+        public double IconTone { get; set; }
 
         /// <summary>
         /// 收起到侧边栏的面板稳定 Id 列表（重启后恢复收起状态）。
@@ -95,16 +103,16 @@ namespace WDM.Models
         public bool SideDockExpanded { get; set; }
 
         /// <summary>是否在桌面显示悬浮时间（DIY Tools），默认显示。</summary>
-        public bool ClockEnabled { get; set; } = true;
+        public bool ClockEnabled { get; set; }
 
         /// <summary>悬浮时间文字透明度（0.2~1.0）。</summary>
-        public double ClockOpacity { get; set; } = 0.85;
+        public double ClockOpacity { get; set; }
 
         /// <summary>悬浮时间整体大小（0.8~1.8）。</summary>
-        public double ClockScale { get; set; } = 1.0;
+        public double ClockScale { get; set; }
 
         /// <summary>悬浮时间黑白模式：true 时忽略全局色调，显示中性白字。</summary>
-        public bool ClockMonochrome { get; set; } = false;
+        public bool ClockMonochrome { get; set; }
 
         /// <summary>悬浮时间上次的窗口位置（WPF DIP），null 表示使用默认位置。</summary>
         public double? ClockX { get; set; }
@@ -113,28 +121,31 @@ namespace WDM.Models
         // ==================== DIY Tools：音乐频谱 ====================
 
         /// <summary>是否在桌面显示音乐频谱。</summary>
-        public bool SpectrumEnabled { get; set; } = true;
+        public bool SpectrumEnabled { get; set; }
+
+        /// <summary>频谱柱形是否显示辉光（默认显示）。</summary>
+        public bool SpectrumGlow { get; set; }
 
         /// <summary>频谱窗口是否置顶（false = 置底，不遮挡其他应用）。</summary>
-        public bool SpectrumTopmost { get; set; } = false;
+        public bool SpectrumTopmost { get; set; }
 
         /// <summary>柱形圆角大小。</summary>
-        public double SpectrumRadius { get; set; } = 2.0;
+        public double SpectrumRadius { get; set; }
 
         /// <summary>整体大小（0.6~1.8）。</summary>
-        public double SpectrumScale { get; set; } = 1.0;
+        public double SpectrumScale { get; set; }
 
         /// <summary>透明度（0.2~1.0）。</summary>
-        public double SpectrumOpacity { get; set; } = 0.85;
+        public double SpectrumOpacity { get; set; }
 
         /// <summary>黑白模式：true 时忽略色调，显示白字白柱。</summary>
-        public bool SpectrumMonochrome { get; set; } = false;
+        public bool SpectrumMonochrome { get; set; }
 
         /// <summary>是否使用自定义颜色（false = 跟随全局色调）。</summary>
-        public bool SpectrumUseCustomColor { get; set; } = false;
+        public bool SpectrumUseCustomColor { get; set; }
 
         /// <summary>自定义颜色（#RRGGBB）。</summary>
-        public string SpectrumCustomColor { get; set; } = "#FFFFFF";
+        public string SpectrumCustomColor { get; set; } = string.Empty;
 
         /// <summary>频谱上次的窗口位置（WPF DIP）。</summary>
         public double? SpectrumX { get; set; }

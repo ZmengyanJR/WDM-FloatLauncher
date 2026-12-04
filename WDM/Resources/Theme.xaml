@@ -426,6 +426,47 @@
         </Setter>
     </Style>
 
+    <!-- ==================== 通用主题滑条 ==================== -->
+
+    <!--
+        主题滑轨：交互与色相滑轨一致（点击轨道任意位置跳转 / 拖动滑块微调），
+        轨道与滑块颜色跟随皮肤强调色，供全局所有普通滑动条复用。
+        色相滑轨（HueSliderStyle）保持彩虹色，不套用本样式。
+    -->
+    <Style x:Key="WdmSliderStyle" TargetType="Slider">
+        <Setter Property="Height" Value="22"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <!-- 允许点击轨道任意位置立即跳到对应值，而不是只能拖动 -->
+        <Setter Property="IsMoveToPointEnabled" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Slider">
+                    <!-- Background 不能为 null，否则轨道空白处鼠标事件不会命中 -->
+                    <Grid VerticalAlignment="Center" Height="22" Background="Transparent">
+                        <Border Height="6" CornerRadius="3" Margin="0,8"
+                                Background="{DynamicResource PanelStrokeBrush}"/>
+                        <Track x:Name="PART_Track" IsDirectionReversed="False">
+                            <Track.Thumb>
+                                <Thumb Width="14" Height="14">
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Ellipse Fill="{DynamicResource AccentBrush}"
+                                                     Stroke="#F2FFFFFF"
+                                                     StrokeThickness="1.5"/>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 所有未显式指定样式的滑动条统一使用主题滑轨 -->
+    <Style TargetType="Slider" BasedOn="{StaticResource WdmSliderStyle}"/>
+
     <!-- ==================== 输入框样式（玻璃面板内） ==================== -->
     <Style x:Key="GlassInputTextBoxStyle" TargetType="TextBox">
         <Setter Property="Background" Value="Transparent"/>
@@ -601,11 +642,14 @@
     </Style>
 
     <!-- 菜单容器：圆角深色面板 + 细描边 + 投影 -->
+    <!-- 注意：不要在这里设置 ItemContainerStyle。DarkMenuItemStyle 的 TargetType 是 MenuItem，
+         若 ContextMenu 中含 <Separator/>，WPF 会把该样式套到 Separator 容器上并抛
+         「用于类型 MenuItem 的样式不能应用于类型 Separator」，导致右键菜单打不开、移除失效。
+         菜单文字样式已由下方隐式 Style TargetType="MenuItem" 自动套用，无需重复设置。 -->
     <Style x:Key="DarkContextMenuStyle" TargetType="ContextMenu">
         <Setter Property="Background" Value="{DynamicResource PanelDarkBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource PanelStrokeBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="ItemContainerStyle" Value="{StaticResource DarkMenuItemStyle}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">

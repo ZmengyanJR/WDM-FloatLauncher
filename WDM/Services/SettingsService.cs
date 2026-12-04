@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using WDM.Models;
@@ -14,12 +15,11 @@ namespace WDM.Services
     /// </summary>
     public static class SettingsService
     {
-        /// <summary>配置文件存储目录</summary>
-        private static readonly string AppDataDir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WDM");
+        /// <summary>配置文件存储目录（测试模式位于沙箱目录）</summary>
+        private static string AppDataDir => AppPaths.DataDir;
 
         /// <summary>配置文件完整路径</summary>
-        private static readonly string ConfigFilePath = Path.Combine(AppDataDir, "config.json");
+        private static string ConfigFilePath => AppPaths.Combine("config.json");
 
         /// <summary>
         /// 延迟加载的配置实例。
@@ -59,18 +59,123 @@ namespace WDM.Services
         }
 
         /// <summary>
-        /// 从磁盘加载配置。若文件不存在或损坏，返回默认配置。
+        /// 恢复到首次运行状态：删除数据目录下全部 JSON / 日志 / 临时文件，
+        /// 清空便签 / 待办 / 应用列表，把内存配置整体重置为出厂默认，并重新生成 config.json。
+        /// 仅用于测试面板的"恢复出厂设置"。
+        /// </summary>
+        public static void ResetToFactory()
+        {
+            DeleteAllDataFiles();
+
+            var defaults = CreateDefault();
+            var target = Current;
+            foreach (var prop in typeof(AppConfig).GetProperties())
+            {
+                if (!prop.CanRead || !prop.CanWrite) continue;
+                prop.SetValue(target, prop.GetValue(defaults));
+            }
+
+            Save();
+        }
+
+        /// <summary>删除数据目录下的 JSON / 日志 / 临时文件（恢复出厂设置使用）。</summary>
+        private static void DeleteAllDataFiles()
+        {
+            try
+            {
+                if (!Directory.Exists(AppDataDir)) return;
+
+                foreach (var pattern in new[] { "*.json", "*.log", "*.tmp" })
+                {
+                    foreach (var path in Directory.GetFiles(AppDataDir, pattern))
+                    {
+                        try { File.Delete(path); } catch { /* 单个文件删除失败继续 */ }
+                    }
+                }
+            }
+            catch
+            {
+                // 清理失败不影响主流程
+            }
+        }
+
+        /// <summary>
+        /// 恢复默认设置：只重置外观与功能设置项，
+        /// 保留便签、待办、应用列表、侧边栏状态及记录历史等基本数据。
+        /// </summary>
+        public static void ResetToDefault()
+        {
+            ApplySettingsFrom(CreateDefault());
+        }
+
+        /// <summary>
+        /// 把 source 中的设置项复制到当前实例（跳过用户数据），保持对象引用不变，
+        /// 已打开的窗口无需重新绑定即可感知变化。
+        /// </summary>
+        private static void ApplySettingsFrom(AppConfig source)
+        {
+            var target = Current;
+            foreach (var prop in typeof(AppConfig).GetProperties())
+            {
+                if (!prop.CanRead || !prop.CanWrite) continue;
+                if (PreservedPropertyNames.Contains(prop.Name)) continue;
+                prop.SetValue(target, prop.GetValue(source));
+            }
+
+            Save();
+        }
+
+        /// <summary>恢复默认设置时保留的数据与行为字段。</summary>
+        private static readonly HashSet<string> PreservedPropertyNames = new()
+        {
+            nameof(AppConfig.Apps),
+            nameof(AppConfig.NoteText),
+            nameof(AppConfig.Notes),
+            nameof(AppConfig.TodoPanels),
+            nameof(AppConfig.Todos),
+            nameof(AppConfig.CollapsedPanelIds),
+            nameof(AppConfig.SideDockTop),
+            nameof(AppConfig.SideDockExpanded),
+            // 开机自启涉及系统注册表，避免只改配置造成状态不一致
+            nameof(AppConfig.AutoStart)
+        };
+
+        /// <summary>
+        /// 从磁盘加载配置。
+        /// 以出厂默认值为底逐字段覆盖用户 JSON，因此旧配置里缺失的新字段会自动使用默认值。
+        /// 文件不存在、格式错误或整体损坏时返回出厂默认。
         /// </summary>
         private static AppConfig LoadFromDisk()
         {
             try
             {
-                if (!File.Exists(ConfigFilePath))
-                    return CreateDefault();
+                var config = CreateDefault();
+                if (!File.Exists(ConfigFilePath)) return config;
 
                 var json = File.ReadAllText(ConfigFilePath);
-                var config = JsonSerializer.Deserialize<AppConfig>(json);
-                if (config == null) return CreateDefault();
+                using var doc = JsonDocument.Parse(json);
+                if (doc.RootElement.ValueKind != JsonValueKind.Object) return config;
+
+                foreach (var prop in doc.RootElement.EnumerateObject())
+                {
+                    var target = typeof(AppConfig).GetProperty(prop.Name);
+                    if (target == null || !target.CanWrite) continue;
+
+                    // null 只允许用于可空值类型（位置字段），其余字段保留默认值
+                    if (prop.Value.ValueKind == JsonValueKind.Null &&
+                        Nullable.GetUnderlyingType(target.PropertyType) == null)
+                        continue;
+
+                    try
+                    {
+                        var value = prop.Value.Deserialize(target.PropertyType);
+                        target.SetValue(config, value);
+                    }
+                    catch
+                    {
+                        // 单个字段类型不匹配时保留默认值
+                    }
+                }
 
                 MigrateLegacyNotes(config);
                 return config;
@@ -99,21 +204,56 @@ namespace WDM.Services
         }
 
         /// <summary>
-        /// 创建默认配置。
-        /// 内置系统自带应用作为开箱即用的示例，用户后续可拖拽替换。
+        /// 创建出厂默认配置。
+        /// 这里是所有可自定义设置默认值的唯一来源；
+        /// AppConfig 中只保留类型默认值（空列表 / 0 / false）。
         /// </summary>
         private static AppConfig CreateDefault()
         {
             return new AppConfig
             {
-                Apps = new()
-                {
-                    new AppConfig.AppEntry { Name = "记事本", Path = "notepad.exe" },
-                    new AppConfig.AppEntry { Name = "计算器", Path = "calc.exe" },
-                    new AppConfig.AppEntry { Name = "画图",   Path = "mspaint.exe" },
-                },
+                // 首次运行不预置任何应用，Dock 只显示「＋」占位，点击可批量添加已安装应用
+                Apps = new(),
                 Opacity = 0.85,
-                AutoStart = false
+                AutoStart = false,
+                NoteText = string.Empty,
+                Notes = new(),
+                NightMode = true,
+                Skin = "paper",
+                NoteOpacity = 0.5,
+                TodoOpacity = 0.5,
+                // 「悬浮应用图标」DIY 工具总开关，默认启用
+                FloatingAppIconEnabled = true,
+                TechIconMode = false,
+                SoundEnabled = true,
+                ShowAppLabels = false,
+                AppLabelColorFollowTone = false,
+                DockIconSize = 48,
+                AppLabelFontSize = 9,
+                IconTone = 192,
+                CollapsedPanelIds = new(),
+                SideDockTop = null,
+                SideDockExpanded = false,
+                ClockEnabled = true,
+                ClockOpacity = 0.9,
+                ClockScale = 1.0,
+                ClockMonochrome = true,
+                ClockX = null,
+                ClockY = null,
+                SpectrumEnabled = true,
+                // 频谱柱形辉光默认显示
+                SpectrumGlow = true,
+                SpectrumTopmost = false,
+                SpectrumRadius = 6.0,
+                SpectrumScale = 1.0,
+                SpectrumOpacity = 0.8,
+                SpectrumMonochrome = true,
+                SpectrumUseCustomColor = false,
+                SpectrumCustomColor = "#FFFFFF",
+                SpectrumX = null,
+                SpectrumY = null,
+                TodoPanels = new(),
+                Todos = new()
             };
         }
     }

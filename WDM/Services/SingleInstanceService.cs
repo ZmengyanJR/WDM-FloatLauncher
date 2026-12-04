@@ -24,8 +24,11 @@ namespace WDM.Services
         /// <summary>
         /// Mutex 名称前缀使用 "Local\" 限定在当前会话内，
         /// 避免多终端服务会话冲突；后缀是应用唯一标识。
+        /// 测试模式使用独立名称，允许与正式实例同时运行。
         /// </summary>
-        private const string MutexName = "Local\\WDM_FloatLauncher_SingleInstance";
+        private static string MutexName => AppPaths.TestMode
+            ? "Local\\WDM_FloatLauncher_SingleInstance_Test"
+            : "Local\\WDM_FloatLauncher_SingleInstance";
 
         /// <summary>
         /// 用于通知已有实例的自定义 Windows 消息 ID。

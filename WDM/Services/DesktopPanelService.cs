@@ -130,6 +130,8 @@ namespace WDM.Services
                 window.Top = entry.Y;
             }
             window.Show();
+            // 新建 / 恢复的面板默认置底，不遮挡其他应用
+            SetBottom(window);
         }
 
         private static void ShowTodo(AppConfig.TodoPanelEntry layout)
@@ -156,6 +158,8 @@ namespace WDM.Services
                 window.Top = layout.Y;
             }
             window.Show();
+            // 新建 / 恢复的面板默认置底，不遮挡其他应用
+            SetBottom(window);
         }
 
         /// <summary>取消置顶并把面板压到普通窗口底部，不激活窗口。</summary>
@@ -212,22 +216,14 @@ namespace WDM.Services
 
         /// <summary>
         /// 把面板放到工作区右上角：按打开顺序横向排开，三列后换行。
+        /// 具体间距与边距统一在 PanelLayoutDefaults 中调整。
         /// </summary>
         private static void Place(Window window)
         {
             int index = Notes.Count + Todos.Count - 1;
-            int column = index % 3;
-            int row = index / 3;
-
-            var area = SystemParameters.WorkArea;
-
-            // 固定列间距 340，保证不同宽度的面板（便签 320 / 待办 300）也不会重叠
-            const double columnPitch = 340;
-            double x = area.Right - window.Width - 24 - column * columnPitch;
-            double y = area.Top + 90 + row * 40;
-
-            window.Left = Math.Max(area.Left + 16, x);
-            window.Top = Math.Min(area.Bottom - 180, y);
+            var (left, top) = PanelLayoutDefaults.NoteOrTodo(index, window.Width);
+            window.Left = left;
+            window.Top = top;
         }
     }
 }

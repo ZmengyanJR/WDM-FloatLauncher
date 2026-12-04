@@ -38,6 +38,13 @@ namespace WDM.Services
         /// </summary>
         public event Action? RecordsRequested;
 
+#if DEBUG
+        /// <summary>
+        /// 用户从托盘菜单选择"测试面板"时触发（仅测试模式菜单项可见）。
+        /// </summary>
+        public event Action? TestPanelRequested;
+#endif
+
         /// <summary>
         /// 用户从托盘菜单选择"退出"时触发。
         /// </summary>
@@ -90,6 +97,16 @@ namespace WDM.Services
             var recordsItem = new ToolStripMenuItem("记录面板") { Padding = new Padding(10, 5, 10, 5) };
             recordsItem.Click += (s, e) => RecordsRequested?.Invoke();
             menu.Items.Add(recordsItem);
+
+#if DEBUG
+            // 测试面板：仅在 --test 启动的测试模式下出现，正式使用不显示
+            if (AppPaths.TestMode)
+            {
+                var testItem = new ToolStripMenuItem("测试面板") { Padding = new Padding(10, 5, 10, 5) };
+                testItem.Click += (s, e) => TestPanelRequested?.Invoke();
+                menu.Items.Add(testItem);
+            }
+#endif
 
             menu.Items.Add(new ToolStripSeparator());
 
