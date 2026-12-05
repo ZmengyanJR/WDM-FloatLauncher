@@ -102,6 +102,9 @@ namespace WDM.Models
         /// <summary>关闭程序时侧边列表是否处于展开状态。</summary>
         public bool SideDockExpanded { get; set; }
 
+        /// <summary>侧边栏停靠在屏幕右侧（否则左侧）。</summary>
+        public bool SideDockOnRight { get; set; }
+
         /// <summary>是否在桌面显示悬浮时间（DIY Tools），默认显示。</summary>
         public bool ClockEnabled { get; set; }
 
@@ -150,6 +153,90 @@ namespace WDM.Models
         /// <summary>频谱上次的窗口位置（WPF DIP）。</summary>
         public double? SpectrumX { get; set; }
         public double? SpectrumY { get; set; }
+
+        // ==================== DIY Tools：后台播放器 ====================
+
+        /// <summary>是否在桌面显示后台播放器（SMTC 控制 + 歌曲信息 + 歌词）。</summary>
+        public bool MediaPlayerEnabled { get; set; }
+
+        /// <summary>是否在面板下方显示歌词（默认显示）。</summary>
+        public bool MediaPlayerShowLyrics { get; set; }
+
+        /// <summary>播放器窗口是否置顶（false = 置底，不遮挡其他应用）。</summary>
+        public bool MediaPlayerTopmost { get; set; }
+
+        /// <summary>整体大小（0.8~1.6）。</summary>
+        public double MediaPlayerScale { get; set; }
+
+        /// <summary>透明度（0.2~1.0）。</summary>
+        public double MediaPlayerOpacity { get; set; }
+
+        /// <summary>黑白模式：true 时忽略色调，显示白字。</summary>
+        public bool MediaPlayerMonochrome { get; set; }
+
+        /// <summary>是否使用自定义颜色（false = 跟随全局色调）。</summary>
+        public bool MediaPlayerUseCustomColor { get; set; }
+
+        /// <summary>自定义颜色（#RRGGBB）。</summary>
+        public string MediaPlayerCustomColor { get; set; } = string.Empty;
+
+        /// <summary>播放器上次的窗口位置（WPF DIP），null 表示默认位置。</summary>
+        public double? MediaPlayerX { get; set; }
+        public double? MediaPlayerY { get; set; }
+
+        // ==================== 桌面整理（DIY） ====================
+
+        /// <summary>桌面整理工具是否启用（启用后开机自动恢复全部格子）。</summary>
+        public bool FileBoxEnabled { get; set; }
+
+        /// <summary>格子透明度（0.2~1.0）。</summary>
+        public double FileBoxOpacity { get; set; }
+
+        /// <summary>是否启用置顶显示。</summary>
+        public bool FileBoxTopmost { get; set; }
+
+        /// <summary>是否使用日间 / 夜间模式（白色透明 / 黑色透明格子）。</summary>
+        public bool FileBoxMonochrome { get; set; }
+
+        /// <summary>日间 / 夜间模式下是否使用夜间模式（黑色透明格子）；false 为日间（白色透明格子）。</summary>
+        public bool FileBoxNightMode { get; set; }
+
+        /// <summary>是否使用自定义颜色（false = 跟随全局色调）。</summary>
+        public bool FileBoxUseCustomColor { get; set; }
+
+        /// <summary>自定义颜色（#RRGGBB）。</summary>
+        public string FileBoxCustomColor { get; set; } = string.Empty;
+
+        /// <summary>全部桌面整理格子（每个格子是一个独立小窗口）。</summary>
+        public List<FileBoxEntry> FileBoxes { get; set; } = new();
+
+        /// <summary>一个桌面整理格子：标题、位置、折叠状态与快捷方式。</summary>
+        public class FileBoxEntry
+        {
+            public string Id { get; set; } = string.Empty;
+            public string Title { get; set; } = "新格子";
+            public double X { get; set; }
+            public double Y { get; set; }
+
+            /// <summary>格子宽度（DIP），0 表示使用默认宽度。</summary>
+            public double Width { get; set; }
+
+            /// <summary>格子高度（DIP），0 表示按内容自动高度。</summary>
+            public double Height { get; set; }
+
+            public bool Collapsed { get; set; }
+            public List<FileBoxItem> Items { get; set; } = new();
+        }
+
+        /// <summary>格子里的一个快捷方式 / 文件。</summary>
+        public class FileBoxItem
+        {
+            public string Path { get; set; } = string.Empty;
+            public string Name { get; set; } = string.Empty;
+
+            /// <summary>移入格子前缓存的原始图标，避免快捷方式移动后丢失自定义图标。</summary>
+            public string? IconPath { get; set; }
+        }
 
         /// <summary>
         /// 表示一张便签（文本内容 + 屏幕位置与大小）。

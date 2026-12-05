@@ -52,6 +52,20 @@ namespace WDM.Views
                 Vm.Items.Count > 0 ? Vm.Items[0].Text : string.Empty, true, _layout?.Id ?? string.Empty);
         private void CloseButton_Click(object sender, RoutedEventArgs e) { Deleted = true; Close(); }
 
+        /// <summary>折叠 / 展开未完成分区。</summary>
+        private void PendingHeader_Click(object sender, MouseButtonEventArgs e)
+        {
+            Vm.PendingExpanded = !Vm.PendingExpanded;
+            e.Handled = true;
+        }
+
+        /// <summary>折叠 / 展开已完成分区。</summary>
+        private void DoneHeader_Click(object sender, MouseButtonEventArgs e)
+        {
+            Vm.DoneExpanded = !Vm.DoneExpanded;
+            e.Handled = true;
+        }
+
         private void ResizeThumb_DragDelta(object sender, DragDeltaEventArgs e)
         {
             if (SizeToContent != SizeToContent.Manual)

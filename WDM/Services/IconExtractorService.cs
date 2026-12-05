@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -97,6 +98,203 @@ namespace WDM.Services
             // 最终兜底：系统默认应用图标
             AppenderService.Write($"IconExtractor: all methods failed for '{path}', using fallback");
             return GetFallbackIcon();
+        }
+
+        /// <summary>
+        /// 桌面整理专用：优先读取 .lnk / .url 自己声明的图标和目标程序图标，
+        /// 再回退到 Shell 默认关联，避免网址快捷方式被显示成蓝色地球。
+        /// </summary>
+        public static ImageSource ExtractShortcutAware(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return Extract(path);
+
+            string ext = Path.GetExtension(path);
+            ImageSource? icon = null;
+
+            if (ext.Equals(".lnk", StringComparison.OrdinalIgnoreCase))
+                icon = TryExtractLinkIcon(path);
+            else if (ext.Equals(".url", StringComparison.OrdinalIgnoreCase))
+                icon = TryExtractUrlIcon(path);
+
+            return icon ?? Extract(path);
+        }
+
+        /// <summary>解析 .lnk 的 IconLocation；未声明图标时直接取目标程序图标。</summary>
+        private static ImageSource? TryExtractLinkIcon(string path)
+        {
+            object? shell = null;
+            object? shortcut = null;
+            string? target = null;
+            string? iconLocation = null;
+            string? workingDirectory = null;
+
+            try
+            {
+                var shellType = Type.GetTypeFromProgID("WScript.Shell");
+                if (shellType == null) return null;
+
+                shell = Activator.CreateInstance(shellType);
+                if (shell == null) return null;
+
+                dynamic wsh = shell;
+                shortcut = wsh.CreateShortcut(path);
+                if (shortcut == null) return null;
+
+                dynamic link = shortcut;
+                target = link.TargetPath as string;
+                iconLocation = link.IconLocation as string;
+                workingDirectory = link.WorkingDirectory as string;
+            }
+            catch
+            {
+                return null;
+            }
+            finally
+            {
+                if (shortcut != null)
+                {
+                    try { Marshal.ReleaseComObject(shortcut); } catch { }
+                }
+                if (shell != null)
+                {
+                    try { Marshal.ReleaseComObject(shell); } catch { }
+                }
+            }
+
+            var icon = TryExtractIconLocation(iconLocation, path, workingDirectory, target);
+            if (icon != null) return icon;
+
+            // 目标存在时取程序自身图标，而不是 .lnk 关联的通用快捷方式图标
+            if (!string.IsNullOrWhiteSpace(target) &&
+                (File.Exists(target) || Directory.Exists(target)) &&
+                !target.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) &&
+                !target.EndsWith(".url", StringComparison.OrdinalIgnoreCase))
+            {
+                return Extract(target);
+            }
+
+            return null;
+        }
+
+        /// <summary>.url 的 IconFile / IconIndex 是自定义游戏、网站图标的标准来源。</summary>
+        private static ImageSource? TryExtractUrlIcon(string path)
+        {
+            try
+            {
+                string? iconFile = null;
+                int iconIndex = 0;
+
+                foreach (string rawLine in File.ReadAllLines(path))
+                {
+                    string line = rawLine.Trim();
+                    if (line.StartsWith("IconFile=", StringComparison.OrdinalIgnoreCase))
+                        iconFile = line.Substring("IconFile=".Length).Trim();
+                    else if (line.StartsWith("IconIndex=", StringComparison.OrdinalIgnoreCase))
+                        int.TryParse(line.Substring("IconIndex=".Length).Trim(), out iconIndex);
+                }
+
+                if (string.IsNullOrWhiteSpace(iconFile)) return null;
+                return TryExtractIconLocation($"{iconFile},{iconIndex}", path, null, null);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        /// <summary>
+        /// 按「图标文件,索引」提取图标。相对路径会依次尝试工作目录、目标目录、
+        /// 快捷方式目录和桌面，兼顾绿色软件及已经移动过的旧快捷方式。
+        /// </summary>
+        private static ImageSource? TryExtractIconLocation(
+            string? iconLocation, string shortcutPath, string? workingDirectory, string? target)
+        {
+            if (string.IsNullOrWhiteSpace(iconLocation)) return null;
+
+            try
+            {
+                string value = Environment.ExpandEnvironmentVariables(iconLocation.Trim());
+                int index = 0;
+                int comma = value.LastIndexOf(',');
+                if (comma >= 0 && int.TryParse(value.Substring(comma + 1).Trim(), out int parsedIndex))
+                {
+                    index = parsedIndex;
+                    value = value.Substring(0, comma);
+                }
+
+                value = value.Trim().Trim('"');
+                if (string.IsNullOrWhiteSpace(value)) return null;
+
+                var bases = new List<string>();
+                void AddBase(string? dir)
+                {
+                    if (!string.IsNullOrWhiteSpace(dir)) bases.Add(dir);
+                }
+
+                AddBase(workingDirectory);
+                if (!string.IsNullOrWhiteSpace(target)) AddBase(Path.GetDirectoryName(target));
+                AddBase(Path.GetDirectoryName(shortcutPath));
+                AddBase(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory));
+                AddBase(Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory));
+
+                var tried = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                foreach (string baseDir in bases)
+                {
+                    string candidate;
+                    try
+                    {
+                        candidate = Path.IsPathRooted(value) ? value : Path.Combine(baseDir, value);
+                    }
+                    catch { continue; }
+
+                    if (!tried.Add(candidate) || !File.Exists(candidate)) continue;
+
+                    ImageSource? icon;
+                    if (candidate.EndsWith(".ico", StringComparison.OrdinalIgnoreCase))
+                    {
+                        // .ico 要读取文件内容；交给 Shell 会得到“ICO 文件类型”图标
+                        icon = TryLoadStandaloneIcon(candidate);
+                    }
+                    else
+                    {
+                        icon = index == 0
+                            ? Extract(candidate)
+                            : TryExtractViaExtractIconEx(candidate, index) ?? Extract(candidate);
+                    }
+
+                    if (icon != null) return icon;
+                }
+            }
+            catch { /* 解析失败交给外层 Shell 图标回退 */ }
+
+            return null;
+        }
+
+        /// <summary>直接解码 .ico，并选择分辨率最高的一帧。</summary>
+        private static ImageSource? TryLoadStandaloneIcon(string path)
+        {
+            try
+            {
+                var decoder = BitmapDecoder.Create(
+                    new Uri(path, UriKind.Absolute),
+                    BitmapCreateOptions.PreservePixelFormat | BitmapCreateOptions.DelayCreation,
+                    BitmapCacheOption.OnLoad);
+
+                BitmapFrame? best = null;
+                foreach (var frame in decoder.Frames)
+                {
+                    if (best == null || frame.PixelWidth * frame.PixelHeight > best.PixelWidth * best.PixelHeight)
+                        best = frame;
+                }
+
+                if (best == null) return null;
+                if (best.CanFreeze) best.Freeze();
+                return NormalizeToCanvas(best);
+            }
+            catch
+            {
+                return null;
+            }
         }
 
         // ========== 科技模式：霓虹描边图标 ==========
@@ -440,7 +638,9 @@ namespace WDM.Services
             {
                 var shfi = new SHFILEINFO();
                 uint flags = SHGFI_SYSICONINDEX | SHGFI_LARGEICON;
-                if (!Path.IsPathRooted(path) || !File.Exists(path))
+                // 目录必须按真实路径解析；按普通文件属性取图标会得到白色空白页
+                bool pathExists = File.Exists(path) || Directory.Exists(path);
+                if (!Path.IsPathRooted(path) || !pathExists)
                     flags |= SHGFI_USEFILEATTRIBUTES;
 
                 IntPtr hResult = SHGetFileInfo(path, 0, ref shfi,
@@ -490,7 +690,9 @@ namespace WDM.Services
                 // 如果文件不存在（比如 PATH 里的短命令 notepad.exe），
                 // 加 SHGFI_USEFILEATTRIBUTES 让 Shell 只根据路径的扩展名来查找关联图标，
                 // 不需要文件真的存在。
-                if (!Path.IsPathRooted(path) || !File.Exists(path))
+                // 目录必须按真实路径解析；按普通文件属性取图标会得到白色空白页
+                bool pathExists = File.Exists(path) || Directory.Exists(path);
+                if (!Path.IsPathRooted(path) || !pathExists)
                     flags |= SHGFI_USEFILEATTRIBUTES;
 
                 IntPtr hResult = SHGetFileInfo(path, 0, ref shfi,
@@ -514,12 +716,12 @@ namespace WDM.Services
         /// <summary>
         /// 通过 ExtractIconEx 获取图标（传统方式，作为 SHGetFileInfo 的回退）。
         /// </summary>
-        private static ImageSource? TryExtractViaExtractIconEx(string path)
+        private static ImageSource? TryExtractViaExtractIconEx(string path, int iconIndex = 0)
         {
             try
             {
                 var largeIcons = new IntPtr[1];
-                uint count = ExtractIconEx(path, 0, largeIcons, null, 1);
+                uint count = ExtractIconEx(path, iconIndex, largeIcons, null, 1);
                 if (count == 0 || largeIcons[0] == IntPtr.Zero)
                     return null;
 

@@ -118,7 +118,8 @@ namespace WDM.ViewModels
             System.Windows.Media.ImageSource? icon = null;
             try
             {
-                icon = IconExtractorService.Extract(resolvedPath);
+                // 与格子一致，优先读取 .lnk/.url 自己声明的图标和目标程序图标
+                icon = IconExtractorService.ExtractShortcutAware(resolvedPath);
             }
             catch
             {

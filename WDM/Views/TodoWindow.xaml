@@ -22,6 +22,105 @@
         <SolidColorBrush x:Key="AccentHoverBrush" Color="#FF6BDDFF"/>
         <SolidColorBrush x:Key="AccentSoftBrush" Color="#552CC7F7"/>
         <Style TargetType="ScrollBar" BasedOn="{StaticResource PanelAccentScrollBarStyle}"/>
+
+        <!-- 单条待办模板：未完成 / 已完成两个分区共用 -->
+        <DataTemplate x:Key="TodoItemTemplate">
+            <Border CornerRadius="8"
+                    Padding="6,4"
+                    Margin="2,1"
+                    Cursor="Hand"
+                    ToolTip="左键完成 / 右键编辑"
+                    MouseLeftButtonUp="TodoItem_MouseLeftButtonUp">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Background" Value="Transparent"/>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource GlassHoverBrush}"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Border.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="修改" Click="EditItem_Click"/>
+                        <MenuItem Header="删除" Click="DeleteItem_Click"/>
+                        <MenuItem Header="置顶" Click="MoveToTop_Click"/>
+                    </ContextMenu>
+                </Border.ContextMenu>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- 完成状态圆点（点击切换完成） -->
+                    <Ellipse Width="14" Height="14"
+                             VerticalAlignment="Center"
+                             Margin="0,0,8,0"
+                             MouseLeftButtonUp="Dot_MouseLeftButtonUp">
+                        <Ellipse.Style>
+                            <Style TargetType="Ellipse">
+                                <Setter Property="Stroke" Value="{DynamicResource PanelAccentBrush}"/>
+                                <Setter Property="StrokeThickness" Value="1.5"/>
+                                <Setter Property="Fill" Value="Transparent"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                        <Setter Property="Fill" Value="{DynamicResource PanelAccentBrush}"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Ellipse.Style>
+                    </Ellipse>
+
+                    <!-- 待办文本 -->
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding Text}"
+                               TextWrapping="Wrap"
+                               VerticalAlignment="Center">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="FontSize" Value="13"/>
+                                <Setter Property="Foreground" Value="{DynamicResource GlassTextBrush}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsDone}" Value="True">
+                                        <Setter Property="TextDecorations" Value="Strikethrough"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource GlassTextMutedBrush}"/>
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding IsImportant}" Value="True">
+                                        <Setter Property="FontWeight" Value="SemiBold"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+
+                    <!-- 星标按钮 -->
+                    <TextBlock Grid.Column="2"
+                               Text="★"
+                               FontSize="14"
+                               VerticalAlignment="Center"
+                               Cursor="Hand"
+                               Margin="4,0,0,0"
+                               MouseLeftButtonUp="Star_MouseLeftButtonUp">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="Transparent"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsImportant}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource PanelAccentBrush}"/>
+                                    </DataTrigger>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource PanelAccentBrush}"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </Grid>
+            </Border>
+        </DataTemplate>
     </Window.Resources>
 
     <Grid>
@@ -80,117 +179,110 @@
                     </Grid>
                 </Border>
 
-                <!-- ===== 待办列表 ===== -->
+                <!-- ===== 待办列表：未完成 / 已完成两个可折叠分区 ===== -->
                 <Grid>
                     <ScrollViewer x:Name="ListScroll"
                                   VerticalScrollBarVisibility="Auto"
                                   Style="{StaticResource AccentScrollViewerStyle}">
-                        <ItemsControl x:Name="ItemList" ItemsSource="{Binding Items}">
-                            <ItemsControl.ItemContainerStyle>
-                                <Style TargetType="ContentPresenter">
-                                    <Setter Property="HorizontalAlignment" Value="Stretch"/>
-                                </Style>
-                            </ItemsControl.ItemContainerStyle>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border CornerRadius="8"
-                                            Padding="6,4"
-                                            Margin="2,1"
-                                            Cursor="Hand"
-                                            ToolTip="左键完成 / 右键编辑"
-                                            MouseLeftButtonUp="TodoItem_MouseLeftButtonUp">
-                                        <Border.Style>
-                                            <Style TargetType="Border">
-                                                <Setter Property="Background" Value="Transparent"/>
-                                                <Style.Triggers>
-                                                    <Trigger Property="IsMouseOver" Value="True">
-                                                        <Setter Property="Background" Value="{DynamicResource GlassHoverBrush}"/>
-                                                    </Trigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Border.Style>
-                                        <Border.ContextMenu>
-                                            <ContextMenu>
-                                                <MenuItem Header="修改" Click="EditItem_Click"/>
-                                                <MenuItem Header="删除" Click="DeleteItem_Click"/>
-                                                <MenuItem Header="置顶" Click="MoveToTop_Click"/>
-                                            </ContextMenu>
-                                        </Border.ContextMenu>
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto"/>
-                                                <ColumnDefinition Width="*"/>
-                                                <ColumnDefinition Width="Auto"/>
-                                            </Grid.ColumnDefinitions>
+                        <StackPanel>
 
-                                            <!-- 完成状态圆点（点击切换完成） -->
-                                            <Ellipse Width="14" Height="14"
-                                                     VerticalAlignment="Center"
-                                                     Margin="0,0,8,0"
-                                                     MouseLeftButtonUp="Dot_MouseLeftButtonUp">
-                                                <Ellipse.Style>
-                                                    <Style TargetType="Ellipse">
-                                                        <Setter Property="Stroke" Value="{DynamicResource PanelAccentBrush}"/>
-                                                        <Setter Property="StrokeThickness" Value="1.5"/>
-                                                        <Setter Property="Fill" Value="Transparent"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsDone}" Value="True">
-                                                                <Setter Property="Fill" Value="{DynamicResource PanelAccentBrush}"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Ellipse.Style>
-                                            </Ellipse>
+                            <!-- 未完成分区标题 -->
+                            <Grid Background="Transparent"
+                                  Cursor="Hand"
+                                  Margin="2,0,2,2"
+                                  MouseLeftButtonUp="PendingHeader_Click">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="未完成" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource GlassTextBrush}"/>
+                                    <TextBlock Text="{Binding PendingCount}" FontSize="11"
+                                               Margin="6,0,0,0" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource PanelAccentBrush}"/>
+                                </StackPanel>
+                                <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="9"
+                                           HorizontalAlignment="Right" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource GlassTextMutedBrush}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="&#xE76C;"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding PendingExpanded}" Value="True">
+                                                    <Setter Property="Text" Value="&#xE70D;"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
 
-                                            <!-- 待办文本 -->
-                                            <TextBlock Grid.Column="1"
-                                                       Text="{Binding Text}"
-                                                       TextWrapping="Wrap"
-                                                       VerticalAlignment="Center">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="FontSize" Value="13"/>
-                                                        <Setter Property="Foreground" Value="{DynamicResource GlassTextBrush}"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsDone}" Value="True">
-                                                                <Setter Property="TextDecorations" Value="Strikethrough"/>
-                                                                <Setter Property="Foreground" Value="{DynamicResource GlassTextMutedBrush}"/>
-                                                            </DataTrigger>
-                                                            <DataTrigger Binding="{Binding IsImportant}" Value="True">
-                                                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
+                            <ItemsControl ItemsSource="{Binding PendingItems}"
+                                          ItemTemplate="{StaticResource TodoItemTemplate}">
+                                <ItemsControl.ItemContainerStyle>
+                                    <Style TargetType="ContentPresenter">
+                                        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                                    </Style>
+                                </ItemsControl.ItemContainerStyle>
+                                <ItemsControl.Style>
+                                    <Style TargetType="ItemsControl">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding PendingExpanded}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ItemsControl.Style>
+                            </ItemsControl>
 
-                                            <!-- 星标按钮 -->
-                                            <TextBlock Grid.Column="2"
-                                                       Text="★"
-                                                       FontSize="14"
-                                                       VerticalAlignment="Center"
-                                                       Cursor="Hand"
-                                                       Margin="4,0,0,0"
-                                                       MouseLeftButtonUp="Star_MouseLeftButtonUp">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="TextBlock">
-                                                        <Setter Property="Foreground" Value="Transparent"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsImportant}" Value="True">
-                                                                <Setter Property="Foreground" Value="{DynamicResource PanelAccentBrush}"/>
-                                                            </DataTrigger>
-                                                            <Trigger Property="IsMouseOver" Value="True">
-                                                                <Setter Property="Foreground" Value="{DynamicResource PanelAccentBrush}"/>
-                                                            </Trigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                            <!-- 分区之间的分割线 -->
+                            <Border Height="1" Margin="2,8"
+                                    Background="{DynamicResource GlassDividerBrush}"/>
+
+                            <!-- 已完成分区标题 -->
+                            <Grid Background="Transparent"
+                                  Cursor="Hand"
+                                  Margin="2,0,2,2"
+                                  MouseLeftButtonUp="DoneHeader_Click">
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="已完成" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource GlassTextBrush}"/>
+                                    <TextBlock Text="{Binding DoneCount}" FontSize="11"
+                                               Margin="6,0,0,0" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource GlassTextMutedBrush}"/>
+                                </StackPanel>
+                                <TextBlock FontFamily="Segoe MDL2 Assets" FontSize="9"
+                                           HorizontalAlignment="Right" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource GlassTextMutedBrush}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Text" Value="&#xE76C;"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding DoneExpanded}" Value="True">
+                                                    <Setter Property="Text" Value="&#xE70D;"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                            </Grid>
+
+                            <ItemsControl ItemsSource="{Binding DoneItems}"
+                                          ItemTemplate="{StaticResource TodoItemTemplate}">
+                                <ItemsControl.ItemContainerStyle>
+                                    <Style TargetType="ContentPresenter">
+                                        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+                                    </Style>
+                                </ItemsControl.ItemContainerStyle>
+                                <ItemsControl.Style>
+                                    <Style TargetType="ItemsControl">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding DoneExpanded}" Value="False">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ItemsControl.Style>
+                            </ItemsControl>
+
+                        </StackPanel>
                     </ScrollViewer>
 
                     <!-- 空状态提示 -->

@@ -131,6 +131,8 @@ namespace WDM
             // --- 恢复桌面悬浮时间（DIY Tools） ---
             RestoreDesktopClock();
             RestoreDesktopSpectrum();
+            RestoreDesktopMediaPlayer();
+            RestoreDesktopFileBox();
 
 #if DEBUG
             // --- 测试模式：数据已隔离到沙箱目录，显示测试面板 ---
@@ -172,6 +174,34 @@ namespace WDM
             }
         }
 
+        /// <summary>启动时恢复桌面后台播放器（DIY Tools 开启过的话）。</summary>
+        private static void RestoreDesktopMediaPlayer()
+        {
+            try
+            {
+                DesktopMediaPlayerService.Restore();
+            }
+            catch (Exception ex)
+            {
+                AppenderService.Write("Failed to restore desktop media player");
+                AppenderService.Write(ex);
+            }
+        }
+
+        /// <summary>启动时恢复桌面整理格子（DIY Tools 开启过的话）。</summary>
+        private static void RestoreDesktopFileBox()
+        {
+            try
+            {
+                DesktopFileBoxService.Restore();
+            }
+            catch (Exception ex)
+            {
+                AppenderService.Write("Failed to restore desktop file boxes");
+                AppenderService.Write(ex);
+            }
+        }
+
         protected override void OnExit(ExitEventArgs e)
         {
             // 先关闭桌面组件，确保便签等内容落盘
@@ -179,6 +209,8 @@ namespace WDM
             DesktopPanelService.CloseAll();
             DesktopClockService.CloseAll();
             DesktopSpectrumService.CloseAll();
+            DesktopMediaPlayerService.CloseAll();
+            DesktopFileBoxService.CloseAll();
 
             _floatingBall?.Close();
             _floatingBall = null;

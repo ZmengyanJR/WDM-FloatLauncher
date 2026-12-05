@@ -133,9 +133,11 @@ namespace WDM.Services
             nameof(AppConfig.Notes),
             nameof(AppConfig.TodoPanels),
             nameof(AppConfig.Todos),
+            nameof(AppConfig.FileBoxes),
             nameof(AppConfig.CollapsedPanelIds),
             nameof(AppConfig.SideDockTop),
             nameof(AppConfig.SideDockExpanded),
+            nameof(AppConfig.SideDockOnRight),
             // 开机自启涉及系统注册表，避免只改配置造成状态不一致
             nameof(AppConfig.AutoStart)
         };
@@ -234,6 +236,7 @@ namespace WDM.Services
                 CollapsedPanelIds = new(),
                 SideDockTop = null,
                 SideDockExpanded = false,
+                SideDockOnRight = false,
                 ClockEnabled = true,
                 ClockOpacity = 0.9,
                 ClockScale = 1.0,
@@ -252,6 +255,26 @@ namespace WDM.Services
                 SpectrumCustomColor = "#FFFFFF",
                 SpectrumX = null,
                 SpectrumY = null,
+                // 后台播放器：默认启用
+                MediaPlayerEnabled = true,
+                MediaPlayerShowLyrics = true,
+                MediaPlayerTopmost = false,
+                MediaPlayerScale = 1.0,
+                MediaPlayerOpacity = 0.9,
+                MediaPlayerMonochrome = true,
+                MediaPlayerUseCustomColor = false,
+                MediaPlayerCustomColor = "#FFFFFF",
+                MediaPlayerX = null,
+                MediaPlayerY = null,
+                // 桌面整理：默认关闭，可新建多个格子；默认半透明并跟随全局色调
+                FileBoxEnabled = false,
+                FileBoxOpacity = 0.5,
+                FileBoxTopmost = false,
+                FileBoxMonochrome = false,
+                FileBoxNightMode = false,
+                FileBoxUseCustomColor = false,
+                FileBoxCustomColor = "#FFFFFF",
+                FileBoxes = new(),
                 TodoPanels = new(),
                 Todos = new()
             };

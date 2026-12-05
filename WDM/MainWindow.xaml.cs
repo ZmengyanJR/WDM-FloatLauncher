@@ -182,6 +182,9 @@ namespace WDM
             {
                 if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
 
+                // 明确告知拖拽源本次是"复制"：桌面图标保留，只把路径加入 Dock
+                e.Effects = DragDropEffects.Copy;
+
                 var files = (string[])e.Data.GetData(DataFormats.FileDrop)!;
                 if (files.Length == 0) return;
 

@@ -48,6 +48,31 @@ namespace WDM.ViewModels
 
         public ObservableCollection<TodoItemViewModel> Items { get; } = new();
 
+        /// <summary>未完成列表（界面分区显示，与 Items 保持同步）。</summary>
+        public ObservableCollection<TodoItemViewModel> PendingItems { get; } = new();
+
+        /// <summary>已完成列表（界面分区显示，与 Items 保持同步）。</summary>
+        public ObservableCollection<TodoItemViewModel> DoneItems { get; } = new();
+
+        public int PendingCount => PendingItems.Count;
+        public int DoneCount => DoneItems.Count;
+
+        // 未完成默认展开，已完成默认收起
+        private bool _pendingExpanded = true;
+        private bool _doneExpanded;
+
+        public bool PendingExpanded
+        {
+            get => _pendingExpanded;
+            set => SetProperty(ref _pendingExpanded, value);
+        }
+
+        public bool DoneExpanded
+        {
+            get => _doneExpanded;
+            set => SetProperty(ref _doneExpanded, value);
+        }
+
         public string Title
         {
             get => _panel.Title;
@@ -75,6 +100,7 @@ namespace WDM.ViewModels
             var insertAt = Items.ToList().FindIndex(i => i.IsDone);
             if (insertAt < 0) insertAt = Items.Count;
             Items.Insert(insertAt, newItem);
+            RebuildSections();
             Persist();
         }
 
@@ -94,6 +120,7 @@ namespace WDM.ViewModels
                 if (insertAt < 0) insertAt = Items.Count;
                 Items.Insert(insertAt, item);
             }
+            RebuildSections();
             Persist();
         }
 
@@ -109,6 +136,7 @@ namespace WDM.ViewModels
         {
             if (!Items.Remove(item)) return;
             RecordService.Delete(item.RecordId);
+            RebuildSections();
             Persist();
         }
 
@@ -118,6 +146,7 @@ namespace WDM.ViewModels
             if (item.IsDone) return; // 已完成的不置顶
             Items.Remove(item);
             Items.Insert(0, item);
+            RebuildSections();
             Persist();
         }
 
@@ -128,6 +157,22 @@ namespace WDM.ViewModels
                 if (string.IsNullOrWhiteSpace(entry.Text)) continue;
                 Items.Add(new TodoItemViewModel(entry.Text, entry.IsDone, entry.IsImportant, entry.RecordId));
             }
+            RebuildSections();
+        }
+
+        /// <summary>按完成状态把 Items 拆分到两个界面分区，并刷新数量。</summary>
+        private void RebuildSections()
+        {
+            PendingItems.Clear();
+            DoneItems.Clear();
+            foreach (var item in Items)
+            {
+                if (item.IsDone) DoneItems.Add(item);
+                else PendingItems.Add(item);
+            }
+
+            RaisePropertyChanged(nameof(PendingCount));
+            RaisePropertyChanged(nameof(DoneCount));
         }
 
         internal void Persist()
